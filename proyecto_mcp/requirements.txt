@@ -1,7 +1,0 @@
-mcp>=1.25,<2
-fastapi
-uvicorn[standard]
-httpx
-stripe
-anthropic
-python-dotenv
