@@ -5,3 +5,4 @@ httpx
 stripe
 anthropic
 python-dotenv
+groq>=0.34.0
