@@ -117,7 +117,7 @@ async def chat(entrada: Mensaje, u: dict = Depends(usuario_actual)):
                 # Bucle para manejar herramientas
                 for _ in range(5):
                     respuesta = cliente_groq.chat.completions.create(
-                        model="openai/gpt-oss-120b", # El modelo que te funciona
+                        model="qwen/qwen3.8-27b", # El modelo que te funciona
                         messages=mensajes,
                         tools=groq_tools,
                         tool_choice="auto",
