@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KPIBot Inventario</title>
+<style>
+  :root { --bg:#f5f7fb; --card:#fff; --txt:#1c2430; --acc:#1f3864; --mut:#6b7686; --bor:#d9dfe8; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#12161c; --card:#1b212a; --txt:#e8ecf2; --acc:#7fa6e8; --mut:#9aa6b6; --bor:#2d3644; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Arial, sans-serif; background:var(--bg); color:var(--txt); }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  h1 { color: var(--acc); font-size: 1.5rem; margin: 8px 0 12px; }
+  .card { background: var(--card); border:1px solid var(--bor); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  input { width:100%; padding:10px; margin:4px 0 8px; border:1px solid var(--bor); border-radius:6px; background:var(--bg); color:var(--txt); }
+  button { padding:10px 14px; border:0; border-radius:6px; background:var(--acc); color:#fff; cursor:pointer; margin-right:6px; }
+  button.sec { background:transparent; color:var(--acc); border:1px solid var(--acc); }
+  #chat { height: 340px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+  .msg { padding:8px 12px; border-radius:10px; max-width:85%; white-space:pre-wrap; }
+  .yo { align-self:flex-end; background:var(--acc); color:#fff; }
+  .bot { align-self:flex-start; background:var(--bg); border:1px solid var(--bor); }
+  .tools { font-size:.75rem; color:var(--mut); margin-top:4px; }
+  .fila { display:flex; gap:8px; } .fila input { margin:0; }
+  #estado { color:var(--mut); font-size:.9rem; }
+  .oculto { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>KPIBot Inventario</h1>
+
+  <section id="login" class="card">
+    <strong>Inicia sesión o crea tu cuenta</strong>
+    <input id="email" type="email" placeholder="Correo" autocomplete="email">
+    <input id="pass" type="password" placeholder="Contraseña (mínimo 6 caracteres)" autocomplete="current-password">
+    <button id="btnEntrar">Entrar</button><button id="btnRegistro" class="sec">Crear cuenta</button>
+    <div id="loginMsg" style="margin-top:8px;color:var(--mut)"></div>
+  </section>
+
+  <section id="app" class="oculto">
+    <div class="card">
+      <span id="estado"></span>
+      <div style="margin-top:8px">
+        <button id="btnPremium" class="sec">Hacerme premium (modo prueba)</button>
+        <button id="btnSalir" class="sec">Salir</button>
+      </div>
+    </div>
+    <div class="card">
+      <div id="chat"></div>
+      <div class="fila" style="margin-top:10px">
+        <input id="texto" placeholder="Ej.: ¿Qué productos están bajos de stock?">
+        <button id="btnEnviar">Enviar</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+let sb, token = null;
+const $ = (id) => document.getElementById(id);
+
+function agregar(clase, texto, extra) {
+  const d = document.createElement("div");
+  d.className = "msg " + clase;
+  d.textContent = texto;
+  if (extra) { const t = document.createElement("div"); t.className = "tools"; t.textContent = extra; d.appendChild(t); }
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+async function api(ruta, opciones = {}) {
+  const r = await fetch(ruta, { ...opciones, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token } });
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(datos.detail || "Error " + r.status);
+  return datos;
+}
+
+async function mostrarApp() {
+  try {
+    const me = await api("/api/me");
+    $("estado").textContent = `${me.nombre || "Usuario"} · rol: ${me.rol} · plan: ${me.plan}`;
+    $("btnPremium").classList.toggle("oculto", me.plan === "premium");
+    $("login").classList.add("oculto"); $("app").classList.remove("oculto");
+    if (!$("chat").children.length) agregar("bot", "Hola, soy KPIBot. Pregúntame por tus productos, el stock o los productos por agotarse.");
+  } catch (e) { $("loginMsg").textContent = e.message; }
+}
+
+async function iniciar() {
+  const cfg = await (await fetch("/api/config")).json();
+  sb = window.supabase.createClient(cfg.supabase_url, cfg.supabase_anon_key);
+  const { data } = await sb.auth.getSession();
+  if (data.session) { token = data.session.access_token; mostrarApp(); }
+  if (new URLSearchParams(location.search).get("pago") === "ok") $("loginMsg").textContent = "Pago de prueba recibido. El plan se actualiza en unos segundos.";
+}
+
+$("btnEntrar").onclick = async () => {
+  const { data, error } = await sb.auth.signInWithPassword({ email: $("email").value, password: $("pass").value });
+  if (error) return ($("loginMsg").textContent = error.message);
+  token = data.session.access_token; mostrarApp();
+};
+$("btnRegistro").onclick = async () => {
+  const { data, error } = await sb.auth.signUp({ email: $("email").value, password: $("pass").value });
+  if (error) return ($("loginMsg").textContent = error.message);
+  if (data.session) { token = data.session.access_token; mostrarApp(); }
+  else $("loginMsg").textContent = "Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.";
+};
+$("btnSalir").onclick = async () => { await sb.auth.signOut(); token = null; location.href = "/"; };
+$("btnPremium").onclick = async () => {
+  try { const { url } = await api("/api/checkout", { method: "POST" }); location.href = url; }
+  catch (e) { agregar("bot", e.message); }
+};
+async function enviar() {
+  const t = $("texto").value.trim(); if (!t) return;
+  $("texto").value = ""; agregar("yo", t);
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ mensaje: t }) });
+    const usadas = (r.herramientas_usadas || []).map((x) => x.herramienta).join(", ");
+    agregar("bot", r.respuesta, usadas ? "Herramientas MCP: " + usadas : "");
+  } catch (e) { agregar("bot", e.message); }
+}
+$("btnEnviar").onclick = enviar;
+$("texto").addEventListener("keydown", (e) => { if (e.key === "Enter") enviar(); });
+iniciar();
+</script>
+</body>
+</html>
