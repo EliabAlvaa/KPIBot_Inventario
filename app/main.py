@@ -103,7 +103,11 @@ async def chat(entrada: Mensaje, u: dict = Depends(usuario_actual)):
     
     llamadas = []
     try:
-        async with streamablehttp_client(MCP_URL, headers={"Authorization": f"Bearer {u['_token']}"}) as (leer, escribir, _):
+        headers = {
+            "Authorization": f"Bearer {u['_token']}",
+            "Accept": "application/json, text/event-stream"
+        }
+        async with streamablehttp_client(MCP_URL, headers=headers, timeout=60) as (leer, escribir, _):
             async with ClientSession(leer, escribir) as sesion:
                 await sesion.initialize()
                 tools_mcp = (await sesion.list_tools()).tools
