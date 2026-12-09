@@ -24,7 +24,7 @@ mcp = FastMCP(
     "kpibot-inventario",
     instructions="Consulta el inventario de la tienda del usuario autenticado. Solo lectura.",
     host=os.getenv("MCP_HOST", "127.0.0.1"),
-    port=int(os.getenv("MCP_PORT", "8001")),
+    port=int(os.getenv("PORT", "8001")),
 )
 
 
